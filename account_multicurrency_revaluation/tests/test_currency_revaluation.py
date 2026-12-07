@@ -234,16 +234,21 @@ class TestCurrencyRevaluation(common.TransactionCase):
           currency revaluation      0.00     2666.67      0.00
           customer invoices         6666.67  0.00         5000.00
 
-        Make a payment with 1.0 rate and execute the revaluation currency
-        wizard with a rate of 1.25:
+        Reverse that revaluation (the monthly cycle: revalue at period end,
+        reverse at the start of the next), make a payment of 4000 with 1.0
+        rate and execute the revaluation currency wizard with a rate of 1.25:
 
                                     Debit     Credit      Amount Currency
         Account Receivable
           currency revaluation      0.00      2666.67     0.00
-          currency revaluation      0.00      800.00      0.00
+          revaluation reversal      2666.67   0.00        0.00
           euro bank                 0.00      4000.00    -4000.00
+          exchange difference       0.00      1333.34     0.00
+          currency revaluation      0.00      533.33      0.00
           customer invoices         6666.67   0.00        5000.00
 
+        The receivable then carries the open 1000 EUR at the closing rate:
+        1000 / 1.25 = 800.00.
         """
         self.delete_journal_data()
         usd_currency = self.env.ref("base.USD")
@@ -318,15 +323,27 @@ class TestCurrencyRevaluation(common.TransactionCase):
                 "payment_method_id": payment_method.id,
             }
         )
+        self.reverse_revaluations(self.today - timedelta(days=70))
         payment.action_post()
+        # Since 17.0 reconciled_invoice_ids is computed: match explicitly.
+        (payment.move_id.line_ids + invoice.line_ids).filtered(
+            lambda line: line.account_id == self.receivable_acc
+        ).reconcile()
+        self.assertEqual(invoice.payment_state, "partial")
 
+        lines_before = self.env["account.move.line"].search(
+            [("account_id", "=", self.receivable_acc.id)]
+        )
         result = self.wizard_execute(self.today - timedelta(days=70))
         self.assertEqual(result.get("name"), "Created Revaluation Lines")
         reval_move_lines = self.env["account.move.line"].search(
             [("account_id", "=", self.receivable_acc.id)]
         )
-        self.assertAlmostEqual(sum(reval_move_lines.mapped("debit")), 6666.67)
-        self.assertAlmostEqual(sum(reval_move_lines.mapped("credit")), 9333.34)
+        new_line = reval_move_lines - lines_before
+        self.assertAlmostEqual(new_line.credit, 533.33)
+        self.assertAlmostEqual(sum(reval_move_lines.mapped("debit")), 9333.34)
+        self.assertAlmostEqual(sum(reval_move_lines.mapped("credit")), 8533.34)
+        self.assertAlmostEqual(sum(reval_move_lines.mapped("balance")), 800.00)
         self.assertAlmostEqual(sum(reval_move_lines.mapped("amount_currency")), 1000.00)
 
     def test_revaluation_bank_account(self):
@@ -991,6 +1008,22 @@ class TestCurrencyRevaluation(common.TransactionCase):
             }
         )
         return invoice
+
+    def reverse_revaluations(self, date):
+        wizard = self.env["wizard.reverse.currency.revaluation"].create(
+            {
+                "revaluation_interval_end_date": date,
+                "reverse_posting_date": date,
+                "journal_id": self.reval_journal.id,
+            }
+        )
+        wizard.onchange_revaluation_interval_dates()
+        self.assertTrue(wizard.entries_to_reverse_ids)
+        wizard.reverse_revaluate_currency()
+        reversals = self.env["account.move"].search(
+            [("reversed_entry_id", "in", wizard.entries_to_reverse_ids.ids)]
+        )
+        reversals.filtered(lambda move: move.state == "draft").action_post()
 
     def wizard_execute(self, date):
         wiz = self.env["wizard.currency.revaluation"].create(
