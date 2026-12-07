@@ -6,6 +6,7 @@
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import SQL
 
 
 class AccountAccountLine(models.Model):
@@ -151,32 +152,20 @@ class AccountAccount(models.Model):
         self.env["account.move.line"].flush_model()
         self.env["account.partial.reconcile"].flush_model()
 
-        query = self.env["account.move.line"]._where_calc(
-            [
-                ("company_id", "in", self.env.companies.ids),
-                ("display_type", "not in", ("line_section", "line_note")),
-                ("parent_state", "!=", "cancel"),
-            ]
+        # The lines the current user may read, in the active companies:
+        # _search() applies the record rules and returns a Query.
+        aml_ids = (
+            self.env["account.move.line"]
+            ._search(
+                [
+                    ("company_id", "in", self.env.companies.ids),
+                    ("display_type", "not in", ("line_section", "line_note")),
+                    ("parent_state", "!=", "cancel"),
+                ]
+            )
+            .select(SQL.identifier("account_move_line", "id"))
         )
-        self.env["account.move.line"]._apply_ir_rules(query)
-        from_string, from_params = query.from_clause
-        where_string, where_params = query.where_clause
-        tables, where_clause, where_clause_params = (
-            from_string,
-            where_string,
-            from_params + where_params,
-        )
-        mapping = [
-            ('"account_move_line".', "aml."),
-            ('"account_move_line"', "account_move_line aml"),
-            ("LEFT JOIN", "\n    LEFT JOIN"),
-            (")) AND", "))\n" + " " * 12 + "AND"),
-        ]
-        for s_from, s_to in mapping:
-            tables = tables.replace(s_from, s_to)
-            where_clause = where_clause.replace(s_from, s_to)
-        where_clause = ("\n" + " " * 8 + "AND " + where_clause) if where_clause else ""
-        query = (
+        return SQL(
             """
 WITH amount AS (
     SELECT
@@ -190,9 +179,7 @@ WITH amount AS (
         aml.credit,
         aml.amount_currency,
         aml.id as origin_aml_id
-    FROM """
-            + tables
-            + """
+    FROM account_move_line aml
     LEFT JOIN account_move am ON aml.move_id = am.id
     INNER JOIN account_account acc ON aml.account_id = acc.id
     LEFT JOIN account_partial_reconcile aprc
@@ -201,7 +188,7 @@ WITH amount AS (
         ON (
             aml.balance < 0
             AND aprc.debit_move_id = amlcf.id
-            AND amlcf.date < %s
+            AND amlcf.date < %(revaluation_date)s
         )
     LEFT JOIN account_partial_reconcile aprd
         ON (aml.balance > 0 AND aml.id = aprd.debit_move_id)
@@ -209,20 +196,16 @@ WITH amount AS (
         ON (
             aml.balance > 0
             AND aprd.credit_move_id = amldf.id
-            AND amldf.date < %s
+            AND amldf.date < %(revaluation_date)s
         )
     WHERE
-        aml.account_id IN %s
-        AND aml.date <= %s
-        """
-            + (("AND aml.date >= %s") if start_date else "")
-            + """
+        aml.account_id IN %(account_ids)s
+        AND aml.date <= %(revaluation_date)s
+        %(start_date_clause)s
         AND aml.currency_id IS NOT NULL
         AND am.state = 'posted'
         AND aml.balance <> 0
-        """
-            + where_clause
-            + """
+        AND aml.id IN (%(aml_ids)s)
     GROUP BY
         acc.account_type,
         origin_aml_id
@@ -233,34 +216,26 @@ SELECT
     account_id as id,
     origin_aml_id,
     partner_id,
-    currency_id,"""
-            + ", ".join(self._sql_mapping.values())
-            + """
+    currency_id,
+    %(sums)s
 FROM amount
 GROUP BY
     account_id,
     origin_aml_id,
     currency_id,
     partner_id
-ORDER BY account_id, partner_id, currency_id"""
+ORDER BY account_id, partner_id, currency_id""",
+            revaluation_date=revaluation_date,
+            account_ids=tuple(self.ids),
+            start_date_clause=(
+                SQL("AND aml.date >= %s", start_date) if start_date else SQL()
+            ),
+            aml_ids=aml_ids,
+            sums=SQL(", ".join(self._sql_mapping.values())),  # noqa: SQL injection: constant
         )
 
-        params = [
-            revaluation_date,
-            revaluation_date,
-            tuple(self.ids),
-            revaluation_date,
-            *where_clause_params,
-        ]
-        if start_date:
-            # Insert the value after the revaluation date parameter
-            params.insert(4, start_date)
-
-        return query, params
-
     def compute_revaluations(self, revaluation_date, start_date=None):
-        query, params = self._revaluation_query(revaluation_date, start_date)
-        self.env.cr.execute(query, params)
+        self.env.cr.execute(self._revaluation_query(revaluation_date, start_date))
         lines = self.env.cr.dictfetchall()
 
         data = {}

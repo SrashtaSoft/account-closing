@@ -23,7 +23,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     revaluation_gain_account_id = fields.Many2one(
@@ -41,7 +40,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     revaluation_analytic_account_id = fields.Many2one(
@@ -64,7 +62,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     provision_bs_gain_account_id = fields.Many2one(
@@ -82,7 +79,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     provision_pl_loss_account_id = fields.Many2one(
@@ -100,7 +96,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     provision_pl_gain_account_id = fields.Many2one(
@@ -118,7 +113,6 @@ class ResCompany(models.Model):
                     "liability_credit_card",
                 ],
             ),
-            ("deprecated", "=", False),
         ],
     )
     provision_pl_analytic_account_id = fields.Many2one(

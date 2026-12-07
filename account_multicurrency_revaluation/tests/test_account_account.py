@@ -14,7 +14,9 @@ class TestAccountAccount(common.TransactionCase):
         cls.account_type_liquidity = "asset_cash"
         cls.company = cls.env.ref("account_multicurrency_revaluation.res_company_reval")
         cls.env.user.write({"company_ids": [(4, cls.company.id, False)]})
-        cls.env.company = cls.company
+        cls.env = cls.env(
+            context=dict(cls.env.context, allowed_company_ids=[cls.company.id])
+        )
 
     def test_currency_revaluation_field(self):
         with Form(self.AccountAccount, view="account.view_account_form") as form:

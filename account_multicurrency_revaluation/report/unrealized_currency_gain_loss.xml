@@ -25,8 +25,8 @@
                         <t t-set="sh_acc" t-value="shell_accounts[account.id]" />
                         <div class="act_as_table list_table" style="margin-top: 10px;">
                             <div class="act_as_caption account_title">
-                                <span t-esc="account.code" /> - <span
-                                t-esc="account.name"
+                                <span t-out="account.code" /> - <span
+                                t-out="account.name"
                             />
                             </div>
                             <div class="act_as_thead">
@@ -64,29 +64,29 @@
                             <t t-foreach="sh_acc.ordered_lines" t-as="line">
                                 <div class="act_as_row lines">
                                     <div class="act_as_cell">
-                                        <span t-esc="line.get('name') or '--'" />
+                                        <span t-out="line.get('name') or '--'" />
                                     </div>
                                     <div class="act_as_cell">
-                                        <span t-esc="line.get('date')" />
+                                        <span t-out="line.get('date')" />
                                     </div>
                                     <div
                                         class="act_as_cell amount"
                                         style="width: 100px;"
                                     >
                                         <span
-                                            t-esc="line.get('gl_foreign_balance') or 0.0"
+                                            t-out="line.get('gl_foreign_balance') or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </div>
                                     <div class="act_as_cell" style="width: 50px;">
-                                        <span t-esc="line.get('curr_name') or '--'" />
+                                        <span t-out="line.get('curr_name') or '--'" />
                                     </div>
                                     <div
                                         class="act_as_cell amount"
                                         style="width: 80px;"
                                     >
                                         <span
-                                            t-esc="line.get('gl_currency_rate') or 0.0"
+                                            t-out="line.get('gl_currency_rate') or 0.0"
                                             t-options="{'widget': 'float', 'precision': 3}"
                                         />
                                     </div>
@@ -95,7 +95,7 @@
                                         style="width: 150px;"
                                     >
                                         <span
-                                            t-esc="line.get('gl_revaluated_balance') or 0.0"
+                                            t-out="line.get('gl_revaluated_balance') or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </div>
@@ -105,7 +105,7 @@
                                     >
                                         <t t-if="line.get('gl_balance')">
                                             <span
-                                                t-esc="line.get('gl_balance')"
+                                                t-out="line.get('gl_balance')"
                                                 t-options="{'widget': 'float', 'precision': 2}"
                                             />
                                         </t>
@@ -116,7 +116,7 @@
                                         style="width: 100px;"
                                     >
                                         <span
-                                            t-esc="line.get('gl_ytd_balance') or 0.0"
+                                            t-out="line.get('gl_ytd_balance') or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </div>
@@ -133,7 +133,7 @@
                                 <div class="act_as_cell amount">
                                     <b>
                                         <span
-                                            t-esc="sh_acc.gl_revaluated_balance_total or 0.0"
+                                            t-out="sh_acc.gl_revaluated_balance_total or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </b>
@@ -141,7 +141,7 @@
                                 <div class="act_as_cell amount">
                                     <b>
                                         <span
-                                            t-esc="sh_acc.gl_balance_total or 0.0"
+                                            t-out="sh_acc.gl_balance_total or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </b>
@@ -149,7 +149,7 @@
                                 <div class="act_as_cell amount">
                                     <b>
                                         <span
-                                            t-esc="sh_acc.gl_ytd_balance_total or 0.0"
+                                            t-out="sh_acc.gl_ytd_balance_total or 0.0"
                                             t-options="{'widget': 'float', 'precision': 2}"
                                         />
                                     </b>
