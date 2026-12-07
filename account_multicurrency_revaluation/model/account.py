@@ -4,7 +4,7 @@
 # Copyright 2026 Jacques-Etienne Baudoux (BCIM) <je@bcim.be>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import SQL
 
@@ -19,7 +19,6 @@ class AccountAccountLine(models.Model):
 
     revaluation_created_line_id = fields.Many2one(
         comodel_name="account.move.line",
-        string="Revaluation Created Line",
         readonly=True,
         index="btree_not_null",
     )
@@ -117,15 +116,15 @@ class AccountAccount(models.Model):
             and any([not x for x in self.mapped("include_initial_balance")])
         ):
             raise UserError(
-                _(
+                self.env._(
                     "There is an account that you are editing not having the Bring "
                     "Balance Forward set, the currency revaluation cannot be applied "
-                    "on these accounts: \n\t - %s"
-                )
-                % "\n\t - ".join(
-                    self.filtered(lambda x: not x.include_initial_balance).mapped(
-                        "name"
-                    )
+                    "on these accounts: \n\t - %s",
+                    "\n\t - ".join(
+                        self.filtered(lambda x: not x.include_initial_balance).mapped(
+                            "name"
+                        )
+                    ),
                 )
             )
         return super().write(vals)
@@ -231,7 +230,7 @@ ORDER BY account_id, partner_id, currency_id""",
                 SQL("AND aml.date >= %s", start_date) if start_date else SQL()
             ),
             aml_ids=aml_ids,
-            sums=SQL(", ".join(self._sql_mapping.values())),  # noqa: SQL injection: constant
+            sums=SQL(", ".join(self._sql_mapping.values())),  # constant column list
         )
 
     def compute_revaluations(self, revaluation_date, start_date=None):

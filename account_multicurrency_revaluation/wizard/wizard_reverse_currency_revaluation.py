@@ -1,7 +1,7 @@
 # Copyright 2022 ForgeFlow S.L. (https://www.forgeflow.com)
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-from odoo import _, api, exceptions, fields, models
+from odoo import api, exceptions, fields, models
 
 
 class WizardCurrencyRevaluation(models.TransientModel):
@@ -29,7 +29,6 @@ class WizardCurrencyRevaluation(models.TransientModel):
 
     journal_id = fields.Many2one(
         comodel_name="account.journal",
-        string="Journal",
         domain=[("type", "=", "general")],
         help="You can set the default journal in company settings.",
         required=True,
@@ -81,7 +80,7 @@ class WizardCurrencyRevaluation(models.TransientModel):
         if created_entries:
             return {
                 "domain": [("id", "in", created_entries.ids)],
-                "name": _("Reverse Revaluation Entries"),
+                "name": self.env._("Reverse Revaluation Entries"),
                 "view_mode": "list,form",
                 "auto_search": True,
                 "res_model": "account.move",
@@ -90,4 +89,6 @@ class WizardCurrencyRevaluation(models.TransientModel):
                 "type": "ir.actions.act_window",
             }
         else:
-            raise exceptions.Warning(_("No accounting entry has been posted."))
+            raise exceptions.UserError(
+                self.env._("No accounting entry has been posted.")
+            )
